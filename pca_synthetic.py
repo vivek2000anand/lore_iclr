@@ -198,6 +198,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     soe_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
     soe_metrics['num_percepts'] = N
     soe_metrics['lambda'] = 0
+    soe_metrics["intrinsic_rank"] = INTRINSIC_RANK
     all_metrics.append(soe_metrics)
 
     # Train FORTE
@@ -212,6 +213,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     forte_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
     forte_metrics['num_percepts'] = N
     forte_metrics['lambda'] = 0
+    forte_metrics["intrinsic_rank"] = INTRINSIC_RANK
     all_metrics.append(forte_metrics)
 
     # Train TSTE
@@ -226,6 +228,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     tste_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
     tste_metrics['num_percepts'] = N
     tste_metrics['lambda'] = 0
+    tste_metrics["intrinsic_rank"] = INTRINSIC_RANK
     all_metrics.append(tste_metrics)
 
     # Train CKL
@@ -240,6 +243,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     ckl_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
     ckl_metrics['num_percepts'] = N
     ckl_metrics['lambda'] = 0
+    ckl_metrics["intrinsic_rank"] = INTRINSIC_RANK
     all_metrics.append(ckl_metrics)
         
     # Train LORE
@@ -253,7 +257,8 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     lore_metrics['method'] = 'LORE'
     lore_metrics['seed'] = seed
     lore_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
-    lore_metrics['num_percepts'] = N    
+    lore_metrics['num_percepts'] = N
+    lore_metrics["intrinsic_rank"] = INTRINSIC_RANK
     all_metrics.append(lore_metrics)
     return all_metrics
 
