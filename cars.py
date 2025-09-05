@@ -18,6 +18,7 @@ import time
 from tqdm import tqdm
 import sklearn
 import os
+import json
 from pqdm.processes import pqdm
 from scipy.spatial.distance import pdist, squareform
 
@@ -114,7 +115,7 @@ def get_metrics(embedding, test_response):
     metrics = {
         "test_accuracy": accuracy,
         "rank": rank,
-        "embedding": embedding
+        "embedding": json.dumps(embedding.tolist())
     }
     return metrics
 

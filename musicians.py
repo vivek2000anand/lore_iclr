@@ -14,6 +14,7 @@ import torch
 import pandas as pd
 import math
 import time
+import json
 from tqdm import tqdm
 import sklearn
 import os
@@ -110,7 +111,7 @@ def get_metrics(embedding, test_response):
     metrics = {
         "test_accuracy": accuracy,
         "rank": rank,
-        "embedding": embedding
+        "embedding": json.dumps(embedding.tolist())
     }
     return metrics
 
