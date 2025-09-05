@@ -113,7 +113,8 @@ def get_metrics(embedding, test_response):
     rank = np.linalg.matrix_rank(embedding)
     metrics = {
         "test_accuracy": accuracy,
-        "rank": rank
+        "rank": rank,
+        "embedding": embedding
     }
     return metrics
 
