@@ -1,3 +1,4 @@
-.out
-.pyc
-.cpython
+*.out
+*.pyc
+*.cpython
+*.cache

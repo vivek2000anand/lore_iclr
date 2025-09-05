@@ -1,12 +1,12 @@
 #!/bin/bash
-#SBATCH -J PCA-Synthetic-All-OEs
+#SBATCH -J PCA-Synthetic-All-OEs-JustIR2
 #SBATCH -A gts-crozell3-coda20
 #SBATCH -t4000
 #SBATCH -N1 --gres=gpu:1
 #SBATCH -C A100|H100
 #SBATCH --mem-per-cpu=32G
 #SBATCH -qinferno
-#SBATCH --array=0-9
+#SBATCH --array=0-0
 #SBATCH -o out_files/Report-%j.out           
 #SBATCH --mail-type=END,FAIL              
 #SBATCH --mail-user=vivek2000anand@gmail.com
@@ -16,12 +16,12 @@ conda activate effort_dim_env
 
 NUM_PERCEPTS="1000 500 100 50"
 NUM_TRIPLETS="50000 10000 5000 1000 500 100"
-EMBEDDING_DIMS="50 20 10 5"
-INTRINSIC_RANKS="20 10 5 2"
-NUM_WORKERS=10
+EMBEDDING_DIMS="3"
+INTRINSIC_RANKS="2"
+NUM_WORKERS=5
 NUM_RUNS=30
 SAVE_FOLDER="/storage/home/hcoda1/4/vanand37/r-crozell3-0/vivek/ID_estimation/lore_iclr/results/pca_synthetic/"
-FILE_NAME="pca_results"
+FILE_NAME="pca_results_3"
 CHECKPOINT_SIZE=100
 JOBID=$SLURM_ARRAY_TASK_ID
 NUM_JOBS=$SLURM_ARRAY_TASK_COUNT
