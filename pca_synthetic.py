@@ -21,6 +21,7 @@ import os
 from pqdm.processes import pqdm
 from scipy.spatial.distance import pdist, squareform
 import argparse
+import json
 
 # %%
 # NUM_PERCEPTS = [1000, 500, 100, 50]
@@ -122,7 +123,7 @@ def get_metrics(embedding, true_points, test_set, true_test_response):
         'test_accuracy': test_accuracy,
         'procrustes_distance': procrustes_distance,
         'psnr': psnr,
-        'embedding': embedding
+        'embedding': json.dumps(embedding.tolist())
     }
     return metrics
 
@@ -200,7 +201,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     soe_metrics['num_percepts'] = N
     soe_metrics['lambda'] = 0
     soe_metrics["intrinsic_rank"] = INTRINSIC_RANK
-    soe_metrics["true_embedding"] = true_points
+    soe_metrics["true_embedding"] = json.dumps(true_points.tolist())
     all_metrics.append(soe_metrics)
 
     # Train FORTE
@@ -216,7 +217,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     forte_metrics['num_percepts'] = N
     forte_metrics['lambda'] = 0
     forte_metrics["intrinsic_rank"] = INTRINSIC_RANK
-    forte_metrics["true_embedding"] = true_points
+    forte_metrics["true_embedding"] = json.dumps(true_points.tolist())
     all_metrics.append(forte_metrics)
 
     # Train TSTE
@@ -232,7 +233,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     tste_metrics['num_percepts'] = N
     tste_metrics['lambda'] = 0
     tste_metrics["intrinsic_rank"] = INTRINSIC_RANK
-    tste_metrics["true_embedding"] = true_points
+    tste_metrics["true_embedding"] = json.dumps(true_points.tolist())
     all_metrics.append(tste_metrics)
 
     # Train CKL
@@ -248,7 +249,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     ckl_metrics['num_percepts'] = N
     ckl_metrics['lambda'] = 0
     ckl_metrics["intrinsic_rank"] = INTRINSIC_RANK
-    ckl_metrics["true_embedding"] = true_points
+    ckl_metrics["true_embedding"] = json.dumps(true_points.tolist())
     all_metrics.append(ckl_metrics)
         
     # Train LORE
@@ -264,7 +265,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     lore_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
     lore_metrics['num_percepts'] = N
     lore_metrics["intrinsic_rank"] = INTRINSIC_RANK
-    lore_metrics["true_embedding"] = true_points
+    lore_metrics["true_embedding"] = json.dumps(true_points.tolist())
     all_metrics.append(lore_metrics)
     return all_metrics
 
