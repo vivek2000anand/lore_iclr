@@ -8,7 +8,7 @@ class Linear(g):
         return torch.sum(singular_values)
     
 class SchattenPUnnormed(g):
-    def __init__(self, p, eps=1e-12):
+    def __init__(self, p, eps=1e-6):
         super(SchattenPUnnormed, self).__init__()
         self.p = p
         self.eps = torch.tensor(eps)

@@ -8,7 +8,7 @@ from cblearn.datasets import triplet_response
 from cblearn.metrics import query_accuracy
 from cblearn.embedding import SOE, FORTE, CKL, TSTE
 from lore.triplet_algorithm import train_lore
-from lore.f import LogisticTripletLoss
+from lore.f import LogisticTripletLoss, VarianceRegularizedLogisticTripletLoss
 from lore.g import SchattenPUnnormed
 from utils.test_set import sample_test_set
 from utils.psnr import compute_psnr, normalized_procrustes_distance
@@ -18,10 +18,11 @@ import pandas as pd
 import math
 import sklearn
 import os
+import pickle
 from pqdm.processes import pqdm
 from scipy.spatial.distance import pdist, squareform
 import argparse
-import json
+import pickle
 
 # %%
 # NUM_PERCEPTS = [1000, 500, 100, 50]
@@ -44,7 +45,7 @@ import json
 parser = argparse.ArgumentParser(description='Parameters to run the PCA on all Ordinal Embeddings')
 parser.add_argument('--NUM_PERCEPTS', type=int, nargs="+", default=25,
                     help='Number of percepts')
-parser.add_argument('--NUM_TRIPLETS', type=int, nargs="+", default=5000, help="Number of Train Triplets")
+parser.add_argument('--NUM_TRIPLETS', type=int, nargs="+", default=50000, help="Number of Train Triplets")
 parser.add_argument('--EMBEDDING_DIMS', type=int, nargs="+", default=15, help="Embedding dimensions")
 parser.add_argument("--INTRINSIC_RANKS", type=int, nargs="+", default=5, help="Intrinsic ranks")
 parser.add_argument("--TEST_SET_SIZE", type=int, default=1000, help="Test set size")
@@ -123,7 +124,7 @@ def get_metrics(embedding, true_points, test_set, true_test_response):
         'test_accuracy': test_accuracy,
         'procrustes_distance': procrustes_distance,
         'psnr': psnr,
-        'embedding': json.dumps(embedding.tolist())
+        'embedding': pickle.dumps(embedding.tolist())
     }
     return metrics
 
@@ -170,7 +171,7 @@ def train_lore_algorithm(N, embedding_dim, noisy_train_response, lamb, seed):
     torch.manual_seed(1)
     X = torch.randn(N, embedding_dim, device=device, requires_grad=True)
     # Initialize loss functions
-    f = LogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1)
+    f = VarianceRegularizedLogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1)
     g = SchattenPUnnormed(p)
     # Run PIRNN algorithm
     results=train_lore(X, lamb, f, g, mu=0.1, max_iterations=MAX_ITERATIONS, tol=1e-6, seed=seed, zero=1e-15, verbose=False)
@@ -201,7 +202,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     soe_metrics['num_percepts'] = N
     soe_metrics['lambda'] = 0
     soe_metrics["intrinsic_rank"] = INTRINSIC_RANK
-    soe_metrics["true_embedding"] = json.dumps(true_points.tolist())
+    soe_metrics["true_embedding"] = pickle.dumps(true_points.tolist())
     all_metrics.append(soe_metrics)
 
     # Train FORTE
@@ -217,7 +218,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     forte_metrics['num_percepts'] = N
     forte_metrics['lambda'] = 0
     forte_metrics["intrinsic_rank"] = INTRINSIC_RANK
-    forte_metrics["true_embedding"] = json.dumps(true_points.tolist())
+    forte_metrics["true_embedding"] = pickle.dumps(true_points.tolist())
     all_metrics.append(forte_metrics)
 
     # Train TSTE
@@ -233,7 +234,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     tste_metrics['num_percepts'] = N
     tste_metrics['lambda'] = 0
     tste_metrics["intrinsic_rank"] = INTRINSIC_RANK
-    tste_metrics["true_embedding"] = json.dumps(true_points.tolist())
+    tste_metrics["true_embedding"] = pickle.dumps(true_points.tolist())
     all_metrics.append(tste_metrics)
 
     # Train CKL
@@ -249,7 +250,7 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     ckl_metrics['num_percepts'] = N
     ckl_metrics['lambda'] = 0
     ckl_metrics["intrinsic_rank"] = INTRINSIC_RANK
-    ckl_metrics["true_embedding"] = json.dumps(true_points.tolist())
+    ckl_metrics["true_embedding"] = pickle.dumps(true_points.tolist())
     all_metrics.append(ckl_metrics)
         
     # Train LORE
@@ -265,18 +266,22 @@ def train_one_combination(INTRINSIC_RANK, EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, 
     lore_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
     lore_metrics['num_percepts'] = N
     lore_metrics["intrinsic_rank"] = INTRINSIC_RANK
-    lore_metrics["true_embedding"] = json.dumps(true_points.tolist())
+    lore_metrics["true_embedding"] = pickle.dumps(true_points.tolist())
     all_metrics.append(lore_metrics)
     return all_metrics
 
 # %%
 run_ids = list(range(1, NUM_RUNS + 1))
 param_grid = {'N': NUM_PERCEPTS, 'NUM_TRAIN_TRIPLETS': NUM_TRIPLETS, 'EMBEDDING_DIM': EMBEDDING_DIMS, "INTRINSIC_RANK": INTRINSIC_RANKS, 'seed': run_ids}
+def ensure_lists(param_grid):
+    return {k: v if isinstance(v, (list, tuple, set)) else [v] for k, v in param_grid.items()}
+param_grid = ensure_lists(param_grid)
+print(f"Param grid: {param_grid}")
 param_combinations = list(sklearn.model_selection.ParameterGrid(param_grid))
 
 param_combinations = param_combinations[JOBID::NUM_JOBS]
 print(param_combinations)
-SAVE_FILE = f"{SAVE_FOLDER}/{FILE_NAME}-{JOBID}|{NUM_JOBS-1}.csv"
+SAVE_FILE = f"{SAVE_FOLDER}/{FILE_NAME}-{JOBID}|{NUM_JOBS-1}.pkl"
 EXPERIMENT_NAME = f"{FILE_NAME}-{JOBID}|{NUM_JOBS-1}"
 # %%
 # all_results = pqdm(param_combinations, train_one_combination, n_jobs=NUM_WORKERS, desc="Param Combos", unit='combo', argument_type='kwargs')
@@ -285,7 +290,8 @@ def log_results(all_metrics, save_name):
     # Create a DataFrame from the metrics
     df = pd.DataFrame(all_metrics)
     # Save the DataFrame to a CSV file
-    df.to_csv(save_name, index=False)
+    # df.to_csv(save_name, index=False)
+    df.to_pickle(save_name)
 
 all_results = []
 
