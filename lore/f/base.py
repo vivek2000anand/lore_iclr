@@ -51,7 +51,7 @@ class f(torch.nn.Module, ABC):
             if torch.abs(new_eigenvalue - largest_eigenvalue) < tol:
                 break
 
-            largest_eigenvalue = new_eigenvalue
+            largest_eigenvalue = abs(new_eigenvalue)
             v = v_next.detach()  # Detach to avoid accumulating gradients
 
         return largest_eigenvalue.item() + 0.05
