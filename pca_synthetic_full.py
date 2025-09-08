@@ -8,7 +8,7 @@ from cblearn.datasets import triplet_response
 from cblearn.metrics import query_accuracy
 from cblearn.embedding import SOE, FORTE, CKL, TSTE
 from lore.triplet_algorithm import train_lore
-from lore.f import LogisticTripletLoss
+from lore.f import LogisticTripletLoss, VarianceRegularizedLogisticTripletLoss
 from lore.g import SchattenPUnnormed
 from utils.test_set import sample_test_set
 from utils.psnr import compute_psnr, normalized_procrustes_distance
@@ -168,7 +168,7 @@ def train_lore_algorithm(N, embedding_dim, noisy_train_response, lamb, seed):
     torch.manual_seed(1)
     X = torch.randn(N, embedding_dim, device=device, requires_grad=True)
     # Initialize loss functions
-    f = LogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1)
+    f = VarianceRegularizedLogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1)
     g = SchattenPUnnormed(p)
     # Run PIRNN algorithm
     results=train_lore(X, lamb, f, g, mu=0.1, max_iterations=MAX_ITERATIONS, tol=1e-6, seed=seed, zero=1e-15, verbose=False)

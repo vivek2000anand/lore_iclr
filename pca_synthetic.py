@@ -174,7 +174,7 @@ def train_lore_algorithm(N, embedding_dim, noisy_train_response, lamb, seed):
     f = VarianceRegularizedLogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1)
     g = SchattenPUnnormed(p)
     # Run PIRNN algorithm
-    results=train_lore(X, lamb, f, g, mu=0.1, max_iterations=MAX_ITERATIONS, tol=1e-6, seed=seed, zero=1e-15, verbose=False)
+    results=train_lore(X, lamb, f, g, mu="default", max_iterations=MAX_ITERATIONS, tol=1e-6, seed=seed, zero=1e-15, verbose=True)
 
     return results["X"]
 
@@ -276,11 +276,11 @@ param_grid = {'N': NUM_PERCEPTS, 'NUM_TRAIN_TRIPLETS': NUM_TRIPLETS, 'EMBEDDING_
 def ensure_lists(param_grid):
     return {k: v if isinstance(v, (list, tuple, set)) else [v] for k, v in param_grid.items()}
 param_grid = ensure_lists(param_grid)
-print(f"Param grid: {param_grid}")
+# print(f"Param grid: {param_grid}")
 param_combinations = list(sklearn.model_selection.ParameterGrid(param_grid))
 
 param_combinations = param_combinations[JOBID::NUM_JOBS]
-print(param_combinations)
+# print(param_combinations)
 SAVE_FILE = f"{SAVE_FOLDER}/{FILE_NAME}-{JOBID}|{NUM_JOBS-1}.pkl"
 EXPERIMENT_NAME = f"{FILE_NAME}-{JOBID}|{NUM_JOBS-1}"
 # %%
@@ -307,6 +307,6 @@ for batch_start in range(0, len(param_combinations), CHECKPOINT_SIZE):
 # all_results
 
 # %%
-print(f"All results: {all_results}")
+# print(f"All results: {all_results}")
 all_results = [item for sublist in all_results for item in sublist]
 log_results(all_results, SAVE_FILE)
