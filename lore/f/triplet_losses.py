@@ -33,11 +33,12 @@ class VarianceRegularizer(torch.nn.Module):
         return penalty.mean()                   # Scalar regularizer
 
 class VarianceRegularizedLogisticTripletLoss(f):
-    def __init__(self, triplets, margin, gamma=1):
+    def __init__(self, triplets, margin, gamma=1, eta=0.1):
         super().__init__()
         self.triplets = triplets.long()
         self.margin = margin
         self.gamma = gamma
+        self.eta = eta
 
     def forward(self, embedding, eps=1e-3):
         X = embedding[self.triplets]
@@ -50,7 +51,7 @@ class VarianceRegularizedLogisticTripletLoss(f):
         mu = embedding.mean(dim=0)  # Mean per dimension (d',)
         centered = embedding - mu   # Centering
         var = centered.pow(2).mean(dim=0)       # Variance per dim (d',)
-        std = torch.sqrt(var + eps*1e-1)             # Standard deviation (d',)
+        std = torch.sqrt(var + 1e-15)             # Standard deviation (d',)
         variance_penalty = torch.log(1 + torch.exp(self.gamma - std))
         batch_loss = torch.log(1 + torch.exp(triplet_loss))
-        return batch_loss.mean() + variance_penalty.mean()
+        return batch_loss.mean() + self.eta * variance_penalty.mean()
