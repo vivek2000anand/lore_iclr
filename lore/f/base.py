@@ -53,5 +53,5 @@ class f(torch.nn.Module, ABC):
 
             largest_eigenvalue = abs(new_eigenvalue)
             v = v_next.detach()  # Detach to avoid accumulating gradients
-
+        print(f"Estimated largest eigenvalue: {largest_eigenvalue.item():.4f}")
         return largest_eigenvalue.item() + 0.05
