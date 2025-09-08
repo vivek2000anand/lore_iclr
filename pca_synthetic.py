@@ -52,7 +52,7 @@ parser.add_argument("--TEST_SET_SIZE", type=int, default=1000, help="Test set si
 parser.add_argument("--NOISE", type=float, default=0.1, help="Noise level")
 parser.add_argument("--MAX_ITERATIONS", type=int, default=1000, help="Number of Total Iterations for Training LORE")
 parser.add_argument("--NUM_WORKERS", type=int, default=5, help="Number of Workers for parallelizing")
-parser.add_argument("--GAMMA", type=float, default=0.1, help="Gamma for Variance Regularizer")
+parser.add_argument("--GAMMA", type=float, default=0.01, help="Gamma for Variance Regularizer")
 parser.add_argument("--LAMBDA", type=float, default=0.01, help="Lambda for LORE")
 parser.add_argument("--P", type=float, default=0.5, help="p for LORE")
 parser.add_argument('--SAVE_FOLDER', type=str,
@@ -299,7 +299,7 @@ all_results = []
 
 for batch_start in range(0, len(param_combinations), CHECKPOINT_SIZE):
     batch = param_combinations[batch_start:batch_start + CHECKPOINT_SIZE]
-    batch_results = pqdm(batch, train_one_combination, n_jobs=NUM_WORKERS, desc="Param Combos", unit='combo', argument_type='kwargs', disable=False)
+    batch_results = pqdm(batch, train_one_combination, n_jobs=NUM_WORKERS, desc="Param Combos", unit='combo', argument_type='kwargs', disable=True)
     all_results.extend(batch_results)
     log_results(all_results, SAVE_FILE)  # Save progress every checkpoint
     print(f"Batch {batch_start // CHECKPOINT_SIZE + 1}/{len(param_combinations) // CHECKPOINT_SIZE + 1} results saved")
