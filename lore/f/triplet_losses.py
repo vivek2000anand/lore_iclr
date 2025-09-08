@@ -33,7 +33,7 @@ class VarianceRegularizer(torch.nn.Module):
         return penalty.mean()                   # Scalar regularizer
 
 class VarianceRegularizedLogisticTripletLoss(f):
-    def __init__(self, triplets, margin, gamma=1.0):
+    def __init__(self, triplets, margin, gamma=1):
         super().__init__()
         self.triplets = triplets.long()
         self.margin = margin

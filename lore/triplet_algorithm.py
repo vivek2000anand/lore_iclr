@@ -48,8 +48,8 @@ def train_lore(init_embedding, lamb, f, g, mu="default",
 
     # Lipschitz constant estimation
     if mu == "default":
-        with torch.no_grad():
-            mu = f.estimate_lipschitz_constant(X.detach())
+        X_clone = X.clone().requires_grad_(True)
+        mu = f.estimate_lipschitz_constant(X_clone)
         if verbose:
             print(f"Estimated Lipschitz constant (μ): {mu:.2f}")
 
