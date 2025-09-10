@@ -1,5 +1,6 @@
 from lore.f.base import f
 import torch
+from math import comb
 
 
 class LogisticTripletLoss(f):
@@ -39,8 +40,15 @@ class VarianceRegularizedLogisticTripletLoss(f):
         self.margin = margin
         self.gamma = gamma
         self.eta = eta
+        self.num_triplets = triplets.shape[0]
+        self.num_percepts = None
+        self.combination_fraction = None
 
     def forward(self, embedding, eps=1e-3):
+        if self.num_percepts is None:
+            self.num_percepts = embedding.shape[0]
+            num_combinations = comb(self.num_percepts, 3)
+            self.combination_fraction = self.num_triplets / num_combinations if num_combinations > 0 else 0
         X = embedding[self.triplets]
         anchor, positive, negative = X[:, 0, :], X[:, 1, :], X[:, 2, :]
         # Write this yourself (the functional one uses max(0, -) instead of log(1 + exp(-))
@@ -54,4 +62,4 @@ class VarianceRegularizedLogisticTripletLoss(f):
         std = torch.sqrt(var + 1e-15)             # Standard deviation (d',)
         variance_penalty = torch.log(1 + torch.exp(self.gamma - std))
         batch_loss = torch.log(1 + torch.exp(triplet_loss))
-        return batch_loss.mean() + self.eta * variance_penalty.mean()
+        return batch_loss.mean() + self.eta * self.combination_fraction  * variance_penalty.mean() / self.num_percepts
