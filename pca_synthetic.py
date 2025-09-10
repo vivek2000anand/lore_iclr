@@ -175,8 +175,8 @@ def train_lore_algorithm(N, embedding_dim, noisy_train_response, lamb, seed):
     torch.manual_seed(1)
     X = torch.randn(N, embedding_dim, device=device, requires_grad=True)
     # Initialize loss functions
-    f = VarianceRegularizedLogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1, gamma=GAMMA, eta=ETA)
-    # f = LogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1)
+    # f = VarianceRegularizedLogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1, gamma=GAMMA, eta=ETA)
+    f = LogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1)
     g = SchattenPUnnormed(p)
     # Run PIRNN algorithm
     results=train_lore(X, lamb, f, g, mu="default", max_iterations=MAX_ITERATIONS, tol=1e-6, seed=seed, zero=1e-15, verbose=True)
