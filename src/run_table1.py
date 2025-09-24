@@ -19,6 +19,7 @@ import time
 import pandas as pd
 import os
 import time
+import json
 from pqdm.processes import pqdm
 
 # %%
@@ -31,11 +32,16 @@ NUM_WORKERS = 5
 
 # %%
 import pickle
+print(f"Current working directory: {os.getcwd()}")
 food_100_data = pickle.load(open("real_data/food_100_complete.pkl", "rb"))
 
 # %%
 def make_food_train_data(seed):
     all_data = food_100_data["data"]
+    print(f"Total number of triplets: {len(all_data)}")
+    # number of unique items
+    unique_items = np.unique(all_data)
+    print(f"Number of unique items: {len(unique_items)}")
     np.random.seed(seed)
     np.random.shuffle(all_data)
     train_data = all_data[:int(0.9 * len(all_data))]
@@ -84,7 +90,8 @@ def get_metrics(embedding, test_response):
     rank = np.linalg.matrix_rank(embedding)
     metrics = {
         "test_accuracy": accuracy,
-        "rank": rank
+        "rank": rank,
+        "embedding": json.dumps(embedding.tolist())
     }
     return metrics
 
