@@ -149,7 +149,7 @@ def each_run(true_dimension, num_runs=30):
         logging["LORE"]["rank"].append(low_rank_rank)
         logging["LORE"]["procrustes"].append(low_rank_procrustes)
     
-    with open(f"results/figure5/figure5_intrinsic_rank{true_dimension}.pkl", "wb") as f:
+    with open(f"results/artificial_perceptual_experiment/artificial_perceptual_experiment_intrinsic_rank{true_dimension}.pkl", "wb") as f:
         pickle.dump(logging, f)
 
 

@@ -1,7 +1,6 @@
-name: effort_dim_env
+name: lore_env
 channels:
   - conda-forge
-  - defaults
 dependencies:
   - _libgcc_mutex=0.1=conda_forge
   - _openmp_mutex=4.5=2_gnu
@@ -200,5 +199,4 @@ dependencies:
       - widgetsnbextension==4.0.13
       - xarray==2025.1.2
       - xyzservices==2025.1.0
-prefix: 
-  /storage/home/hcoda1/4/vanand37/r-crozell3-0/vivek/miniconda3/envs/effort_dim_env
+prefix: /home/anonymous/miniforge3/envs/lore_env

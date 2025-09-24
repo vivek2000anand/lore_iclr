@@ -1,29 +1,29 @@
 # %%
-import sys
-from pathlib import Path
-# Get the parent directory of the current file
-parent_dir = Path(__file__).resolve().parent.parent
-# Add the parent directory to sys.path
-sys.path.insert(0, str(parent_dir))
+from cblearn.datasets import LinearSubspace
 import numpy as np
+from cblearn.datasets import make_random_triplet_indices, noisy_triplet_response, fetch_car_similarity
 from cblearn.datasets import triplet_response
+from cblearn.preprocessing import triplets_from_mostcentral
 from cblearn.metrics import query_accuracy
-from cblearn.embedding import SOE
-from cblearn.embedding import FORTE, TSTE, CKL
+from cblearn.embedding import SOE, FORTE, CKL, TSTE
 from lore.triplet_algorithm import train_lore
 from lore.f import LogisticTripletLoss
 from lore.g import SchattenPUnnormed
-# Make the test set
+from utils.test_set import sample_test_set
+from utils.psnr import compute_psnr, normalized_procrustes_distance
 import torch
-import time
 import pandas as pd
-import os
+import math
 import time
+from tqdm import tqdm
+import sklearn
+import os
 import json
 from pqdm.processes import pqdm
-
+from scipy.spatial.distance import pdist, squareform
+from pathlib import Path
+parent_dir = Path().resolve().parent
 # %%
-NUM_PERCEPTS = 100
 EMBEDDING_DIM = 15
 p=0.5
 lamb = 0.01
@@ -31,23 +31,47 @@ MAX_ITERATIONS = 1000
 NUM_WORKERS = 5
 
 # %%
-import pickle
-print(f"Current working directory: {os.getcwd()}")
-food_100_data = pickle.load(open("real_data/food_100_complete.pkl", "rb"))
+data = fetch_car_similarity()
 
 # %%
-def make_food_train_data(seed):
-    all_data = food_100_data["data"]
-    print(f"Total number of triplets: {len(all_data)}")
-    # number of unique items
-    unique_items = np.unique(all_data)
-    print(f"Number of unique items: {len(unique_items)}")
+# the fields of data
+data.keys()
+
+# %%
+all_triplets = data["triplet"]
+responses = data['response']
+all_triplets = triplets_from_mostcentral(all_triplets, responses)
+
+# %%
+# get unique user ids from the triplets
+unique_user_ids = all_triplets.flatten()
+unique_user_ids = np.unique(unique_user_ids)
+num_cars = len(unique_user_ids)
+print(f"Number of unique cars: {num_cars}")
+NUM_PERCEPTS = num_cars
+# number of triplets
+num_triplets = all_triplets.shape[0]
+print(f"Number of triplets: {num_triplets}")
+
+# %%
+# randomly shuffle and keep 2000 as test and others as train
+np.random.seed(42)
+np.random.shuffle(all_triplets)
+train_triplets = all_triplets[:-2000]
+test_triplets = all_triplets[-2000:]
+
+# %%
+def make_car_data(seed):
+    data = fetch_car_similarity()["triplet"]
+    responses = fetch_car_similarity()["response"]
+    data = triplets_from_mostcentral(data, responses)
     np.random.seed(seed)
-    np.random.shuffle(all_data)
-    train_data = all_data[:int(0.9 * len(all_data))]
-    test_data = all_data[int(0.9 * len(all_data)):]
+    np.random.shuffle(data)
+    train_data = data[:-2000]
+    test_data = data[-2000:]
     return train_data, test_data
 
+# %%
 def train_soe(init_embedding, noisy_train_response, seed):
     device = torch.device("cuda")
     embedder = SOE(n_components=EMBEDDING_DIM, backend='torch', n_init=1, restart_optim=1,  random_state=seed)
@@ -84,6 +108,7 @@ def train_lore_algorithm(init_embedding, noisy_train_response, lamb, seed):
     results=train_lore(X, lamb, f, g, mu=0.1, max_iterations=MAX_ITERATIONS, tol=1e-6, seed=seed, zero=1e-15, verbose=False)
     return results["X"]
 
+# %%
 def get_metrics(embedding, test_response):
     predicted_response = triplet_response(test_response, embedding)
     accuracy = query_accuracy(test_response, predicted_response)
@@ -98,12 +123,12 @@ def get_metrics(embedding, test_response):
 # %%
 def train_one(seed):
     all_metrics = []
-    train_data, test_data = make_food_train_data(seed)
+    train_data, test_data = make_car_data(seed)
     np.random.seed(seed)
     X = np.random.randn(NUM_PERCEPTS, EMBEDDING_DIM)
-    print(f"Made the data for seed {seed}")
+    # print(f"Made the data for seed {seed}")
     # Train all algorithms
-    print("Starting SOE")
+    # print("Starting SOE")
     # SOE
     start_time = time.time()
     init_embedding = X.copy()
@@ -113,7 +138,7 @@ def train_one(seed):
     soe_metrics["time"] = soe_time
     soe_metrics["algorithm"] = "SOE"
     soe_metrics["seed"] = seed
-    print(f"SOE time: {soe_time}")
+    # print(f"SOE time: {soe_time}")
     
     # LORE
     start_time = time.time()
@@ -124,7 +149,7 @@ def train_one(seed):
     lore_metrics["time"] = lore_time
     lore_metrics["algorithm"] = "LORE"
     lore_metrics["seed"] = seed
-    print(f"LORE time: {lore_time}")
+    # print(f"LORE time: {lore_time}")
 
     # FORTE
     start_time = time.time()
@@ -135,7 +160,7 @@ def train_one(seed):
     forte_metrics["time"] = forte_time
     forte_metrics["algorithm"] = "FORTE"
     forte_metrics["seed"] = seed
-    print(f"FORTE time: {forte_time}")
+    # print(f"FORTE time: {forte_time}")
 
     # TSTE
     start_time = time.time()
@@ -146,7 +171,7 @@ def train_one(seed):
     tste_metrics["time"] = tste_time
     tste_metrics["algorithm"] = "TSTE"
     tste_metrics["seed"] = seed
-    print(f"TSTE time: {tste_time}")
+    # print(f"TSTE time: {tste_time}")
 
     # CKL
     start_time = time.time()
@@ -157,7 +182,7 @@ def train_one(seed):
     ckl_metrics["time"] = ckl_time
     ckl_metrics["algorithm"] = "CKL"
     ckl_metrics["seed"] = seed
-    print(f"CKL time: {ckl_time}")
+    # print(f"CKL time: {ckl_time}")
 
     # append all metrics to the list
     all_metrics.append(soe_metrics)
@@ -167,13 +192,13 @@ def train_one(seed):
     all_metrics.append(ckl_metrics)
     return all_metrics
 
+# %%
 def log_results(all_metrics, output_dir):
     # Create a DataFrame from the metrics
     df = pd.DataFrame(all_metrics)
     # Save the DataFrame to a CSV file
-    filename = "results/table1/table1.csv"
+    filename = f"{parent_dir}/results/cars/cars.csv"
     df.to_csv(os.path.join(output_dir, filename), index=False)
-
 
 # %%
 run_ids = list(range(1, 31))
@@ -182,16 +207,16 @@ all_results = []
 # for run_id in tqdm(run_ids):
 #     results = train_one(run_id)
 #     all_results.extend(results)
+# print(all_results)
 # run_ids = [1,2]
 all_results = pqdm(run_ids, train_one, n_jobs=NUM_WORKERS, desc="Run number", unit='run')
 
 
-# %%
+# # # %%
 print(all_results)
 
-# %%
+# # # %%
 all_results = [item for sublist in all_results for item in sublist]
 log_results(all_results, "")
-
 
 
