@@ -1,5 +1,10 @@
 # %%
 from cblearn.datasets import LinearSubspace
+from pathlib import Path
+import sys
+# Get the parent directory of the current file
+parent_dir = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(parent_dir))
 import numpy as np
 from cblearn.datasets import make_random_triplet_indices, noisy_triplet_response, fetch_car_similarity
 from cblearn.datasets import triplet_response
@@ -17,6 +22,7 @@ import math
 import time
 from tqdm import tqdm
 import sklearn
+from cblearn.embedding import estimate_dimensionality_cv
 import os
 import json
 from pqdm.processes import pqdm
@@ -108,6 +114,11 @@ def train_lore_algorithm(init_embedding, noisy_train_response, lamb, seed):
     results=train_lore(X, lamb, f, g, mu=0.1, max_iterations=MAX_ITERATIONS, tol=1e-6, seed=seed, zero=1e-15, verbose=False)
     return results["X"]
 
+def train_kunstle(init_embedding, noisy_train_response, seed):
+    kunstle_embedder = SOE(n_components=EMBEDDING_DIM, backend='torch', n_init=1, restart_optim=1,  random_state=seed)
+    kunstle_embedder.embedding_ = init_embedding
+    dim_result = estimate_dimensionality_cv(kunstle_embedder, noisy_train_response, test_dimensions=list(range(1, 15)), n_splits=5, refit=True, n_repeats=1, n_jobs=1)
+    return kunstle_embedder.embedding_, dim_result.estimated_dimension
 # %%
 def get_metrics(embedding, test_response):
     predicted_response = triplet_response(test_response, embedding)
@@ -184,12 +195,26 @@ def train_one(seed):
     ckl_metrics["seed"] = seed
     # print(f"CKL time: {ckl_time}")
 
+    # KUNSTLE
+    start_time = time.time()
+    init_embedding = X.copy()
+    kunstle_embedding, estimated_dim = train_kunstle(init_embedding, train_data, seed+6)
+    kunstle_time = time.time() - start_time
+    kunstle_metrics = get_metrics(kunstle_embedding, test_data)
+    kunstle_metrics["time"] = kunstle_time
+    kunstle_metrics["algorithm"] = "Kunstle"
+    kunstle_metrics["seed"] = seed
+    kunstle_metrics["rank"] = estimated_dim
+    
     # append all metrics to the list
     all_metrics.append(soe_metrics)
     all_metrics.append(lore_metrics)
     all_metrics.append(forte_metrics)
     all_metrics.append(tste_metrics)
     all_metrics.append(ckl_metrics)
+    all_metrics.append(kunstle_metrics)
+    
+    
     return all_metrics
 
 # %%

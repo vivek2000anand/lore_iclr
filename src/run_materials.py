@@ -5,12 +5,13 @@ from cblearn.datasets import make_random_triplet_indices, noisy_triplet_response
 from cblearn.datasets import triplet_response
 from cblearn.preprocessing import triplets_from_mostcentral
 from cblearn.metrics import query_accuracy
-from cblearn.embedding import SOE, FORTE, CKL, TSTE
+from cblearn.embedding import SOE, FORTE, CKL, TSTE, estimate_dimensionality_cv
 import sys
 from pathlib import Path
 # If the notebook/script lives in ~/ID estimation/lore/src
-project_root = Path().resolve().parent
-sys.path.insert(0, str(project_root))
+parent_dir = Path(__file__).resolve().parent.parent
+# Add the parent directory to sys.path
+sys.path.insert(0, str(parent_dir))
 print(f"Current path: {sys.path[0]}")
 from lore.triplet_algorithm import train_lore
 from lore.f import LogisticTripletLoss
@@ -67,7 +68,7 @@ NUM_PERCEPTS = 100
 parent_dir = sys.path[0]
 print(f"Parent dir: {parent_dir}")
 # %%
-def make_car_data(seed):
+def make_materials_data(seed):
     data = fetch_material_similarity()
     train_triplets = data["triplet"]
     train_response = data['response']
@@ -152,10 +153,17 @@ def get_metrics(embedding, test_response):
     }
     return metrics
 
+def train_kunstle(init_embedding, noisy_train_response, seed):
+    kunstle_embedder = SOE(n_components=EMBEDDING_DIM, backend='torch', n_init=1, restart_optim=1,  random_state=seed)
+    kunstle_embedder.embedding_ = init_embedding
+    dim_result = estimate_dimensionality_cv(kunstle_embedder, noisy_train_response, test_dimensions=list(range(1, 15)), n_splits=5, refit=True, n_repeats=1, n_jobs=1)
+    return kunstle_embedder.embedding_, dim_result.estimated_dimension
+# %%
+
 # %%
 def train_one(seed):
     all_metrics = []
-    train_data, test_data = make_car_data(seed)
+    train_data, test_data = make_materials_data(seed)
     np.random.seed(seed)
     X = np.random.randn(NUM_PERCEPTS, EMBEDDING_DIM)
     # print(f"Made the data for seed {seed}")
@@ -214,6 +222,16 @@ def train_one(seed):
     ckl_metrics["time"] = ckl_time
     ckl_metrics["algorithm"] = "CKL"
     ckl_metrics["seed"] = seed
+    
+    start_time = time.time()
+    init_embedding = X.copy()
+    kunstle_embedding, estimated_dim = train_kunstle(init_embedding, train_data, seed+6)
+    kunstle_time = time.time() - start_time
+    kunstle_metrics = get_metrics(kunstle_embedding, test_data)
+    kunstle_metrics["time"] = kunstle_time
+    kunstle_metrics["algorithm"] = "Kunstle"
+    kunstle_metrics["seed"] = seed
+    kunstle_metrics["rank"] = estimated_dim
     # print(f"CKL time: {ckl_time}")
 
     # append all metrics to the list
@@ -222,6 +240,7 @@ def train_one(seed):
     all_metrics.append(forte_metrics)
     all_metrics.append(tste_metrics)
     all_metrics.append(ckl_metrics)
+    all_metrics.append(kunstle_metrics)
     return all_metrics
 
 # %%

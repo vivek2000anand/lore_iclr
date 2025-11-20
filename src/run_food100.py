@@ -6,6 +6,7 @@ parent_dir = Path(__file__).resolve().parent.parent
 # Add the parent directory to sys.path
 sys.path.insert(0, str(parent_dir))
 import numpy as np
+from cblearn.embedding import estimate_dimensionality_cv
 from cblearn.datasets import triplet_response
 from cblearn.metrics import query_accuracy
 from cblearn.embedding import SOE
@@ -33,7 +34,7 @@ NUM_WORKERS = 5
 # %%
 import pickle
 print(f"Current working directory: {os.getcwd()}")
-food_100_data = pickle.load(open("real_data/food_100_complete.pkl", "rb"))
+food_100_data = pickle.load(open(f"{parent_dir}/real_data/food_100_complete.pkl", "rb"))
 
 # %%
 def make_food_train_data(seed):
@@ -84,6 +85,14 @@ def train_lore_algorithm(init_embedding, noisy_train_response, lamb, seed):
     results=train_lore(X, lamb, f, g, mu=0.1, max_iterations=MAX_ITERATIONS, tol=1e-6, seed=seed, zero=1e-15, verbose=False)
     return results["X"]
 
+def train_kunstle(init_embedding, noisy_train_response, seed):
+    kunstle_embedder = SOE(n_components=EMBEDDING_DIM, backend='torch', n_init=1, restart_optim=1,  random_state=seed)
+    kunstle_embedder.embedding_ = init_embedding
+    dim_result = estimate_dimensionality_cv(kunstle_embedder, noisy_train_response, test_dimensions=list(range(1, 15)), n_splits=5, refit=True, n_repeats=1, n_jobs=1)
+    return kunstle_embedder.embedding_, dim_result.estimated_dimension
+# %%
+
+
 def get_metrics(embedding, test_response):
     predicted_response = triplet_response(test_response, embedding)
     accuracy = query_accuracy(test_response, predicted_response)
@@ -103,7 +112,6 @@ def train_one(seed):
     X = np.random.randn(NUM_PERCEPTS, EMBEDDING_DIM)
     print(f"Made the data for seed {seed}")
     # Train all algorithms
-    print("Starting SOE")
     # SOE
     start_time = time.time()
     init_embedding = X.copy()
@@ -113,7 +121,7 @@ def train_one(seed):
     soe_metrics["time"] = soe_time
     soe_metrics["algorithm"] = "SOE"
     soe_metrics["seed"] = seed
-    print(f"SOE time: {soe_time}")
+    # print(f"SOE time: {soe_time}")
     
     # LORE
     start_time = time.time()
@@ -124,7 +132,7 @@ def train_one(seed):
     lore_metrics["time"] = lore_time
     lore_metrics["algorithm"] = "LORE"
     lore_metrics["seed"] = seed
-    print(f"LORE time: {lore_time}")
+    # print(f"LORE time: {lore_time}")
 
     # FORTE
     start_time = time.time()
@@ -135,7 +143,7 @@ def train_one(seed):
     forte_metrics["time"] = forte_time
     forte_metrics["algorithm"] = "FORTE"
     forte_metrics["seed"] = seed
-    print(f"FORTE time: {forte_time}")
+    # print(f"FORTE time: {forte_time}")
 
     # TSTE
     start_time = time.time()
@@ -146,7 +154,7 @@ def train_one(seed):
     tste_metrics["time"] = tste_time
     tste_metrics["algorithm"] = "TSTE"
     tste_metrics["seed"] = seed
-    print(f"TSTE time: {tste_time}")
+    # print(f"TSTE time: {tste_time}")
 
     # CKL
     start_time = time.time()
@@ -157,7 +165,17 @@ def train_one(seed):
     ckl_metrics["time"] = ckl_time
     ckl_metrics["algorithm"] = "CKL"
     ckl_metrics["seed"] = seed
-    print(f"CKL time: {ckl_time}")
+    # print(f"CKL time: {ckl_time}")
+    
+    start_time = time.time()
+    init_embedding = X.copy()
+    kunstle_embedding, estimated_dim = train_kunstle(init_embedding, train_data, seed+6)
+    kunstle_time = time.time() - start_time
+    kunstle_metrics = get_metrics(kunstle_embedding, test_data)
+    kunstle_metrics["time"] = kunstle_time
+    kunstle_metrics["algorithm"] = "Kunstle"
+    kunstle_metrics["seed"] = seed
+    kunstle_metrics["rank"] = estimated_dim
 
     # append all metrics to the list
     all_metrics.append(soe_metrics)
@@ -165,13 +183,14 @@ def train_one(seed):
     all_metrics.append(forte_metrics)
     all_metrics.append(tste_metrics)
     all_metrics.append(ckl_metrics)
+    all_metrics.append(kunstle_metrics)
     return all_metrics
 
 def log_results(all_metrics, output_dir):
     # Create a DataFrame from the metrics
     df = pd.DataFrame(all_metrics)
     # Save the DataFrame to a CSV file
-    filename = "results/food100/food100.csv"
+    filename = f"{parent_dir}results/food100/food100.csv"
     df.to_csv(os.path.join(output_dir, filename), index=False)
 
 

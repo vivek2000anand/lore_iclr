@@ -4,7 +4,7 @@ import numpy as np
 from cblearn.datasets import make_random_triplet_indices, noisy_triplet_response, fetch_musician_similarity
 from cblearn.datasets import triplet_response
 from cblearn.metrics import query_accuracy
-from cblearn.embedding import SOE, FORTE, CKL, TSTE
+from cblearn.embedding import SOE, FORTE, CKL, TSTE, estimate_dimensionality_cv
 from lore.triplet_algorithm import train_lore
 from lore.f import LogisticTripletLoss
 from lore.g import SchattenPUnnormed
@@ -21,8 +21,12 @@ from pqdm.processes import pqdm
 from scipy.spatial.distance import pdist, squareform
 
 # %%
+import sys
 from pathlib import Path
-parent_dir = Path().resolve().parent
+# Get the parent directory of the current file
+parent_dir = Path(__file__).resolve().parent.parent
+# Add the parent directory to sys.path
+sys.path.insert(0, str(parent_dir))
 EMBEDDING_DIM = 30
 p=0.5
 lamb = 0.01
@@ -100,6 +104,13 @@ def train_ckl(init_embedding, noisy_train_response, seed):
     ckl_embedder.embedding_ = init_embedding
     ckl_embedding = ckl_embedder.fit_transform(noisy_train_response, n_objects=NUM_PERCEPTS)
     return ckl_embedding
+
+def train_kunstle(init_embedding, noisy_train_response, seed):
+    kunstle_embedder = SOE(n_components=EMBEDDING_DIM, backend='torch', n_init=1, restart_optim=1,  random_state=seed)
+    kunstle_embedder.embedding_ = init_embedding
+    dim_result = estimate_dimensionality_cv(kunstle_embedder, noisy_train_response, test_dimensions=list(range(1, 15)), n_splits=5, refit=True, n_repeats=1, n_jobs=1)
+    return kunstle_embedder.embedding_, dim_result.estimated_dimension
+# %%
 
 def train_lore_algorithm(init_embedding, noisy_train_response, lamb, seed):
     device = torch.device("cuda")
@@ -188,12 +199,23 @@ def train_one(seed):
     ckl_metrics["seed"] = seed
     print(f"CKL time: {ckl_time}")
 
+    start_time = time.time()
+    init_embedding = X.copy()
+    kunstle_embedding, estimated_dim = train_kunstle(init_embedding, train_data, seed+6)
+    kunstle_time = time.time() - start_time
+    kunstle_metrics = get_metrics(kunstle_embedding, test_data)
+    kunstle_metrics["time"] = kunstle_time
+    kunstle_metrics["algorithm"] = "Kunstle"
+    kunstle_metrics["seed"] = seed
+    kunstle_metrics["rank"] = estimated_dim
+    print(f"Kunstle time is {kunstle_time}")
     # append all metrics to the list
     all_metrics.append(soe_metrics)
     all_metrics.append(lore_metrics)
     all_metrics.append(forte_metrics)
     all_metrics.append(tste_metrics)
     all_metrics.append(ckl_metrics)
+    all_metrics.append(kunstle_metrics)
     return all_metrics
 
 # %%

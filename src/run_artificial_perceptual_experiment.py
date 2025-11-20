@@ -10,8 +10,10 @@ from cblearn.datasets import triplet_response
 from cblearn.metrics import query_accuracy
 from cblearn.embedding import SOE
 from cblearn.embedding import FORTE
+from cblearn.embedding import CKL
 from lore.triplet_algorithm import train_lore
 from lore.f import LogisticTripletLoss
+from pqdm.processes import pqdm
 from lore.g import SchattenPUnnormed
 # Make the test set
 from utils.test_set import sample_test_set
@@ -23,8 +25,12 @@ from joblib import Parallel, delayed
 import math
 import glob
 import pickle
+import time
 from utils.sentence_utils import encode_sentences, reduce_dimensionality
+from cblearn.embedding import estimate_dimensionality_cv
 
+import os
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 # %%
 NUM_PERCEPTS = 50
@@ -37,7 +43,7 @@ MAX_EMBEDDING_DIM = 15
 # %%
 # load the food data
 import pickle
-food_100_data = pickle.load(open("real_data/food_100_complete.pkl", "rb"))
+food_100_data = pickle.load(open(f"{parent_dir}/real_data/food_100_complete.pkl", "rb"))
 
 
 # %%
@@ -49,11 +55,11 @@ food_100_df = pd.DataFrame({"name": food_100_names, "taste": food_100_tastes})
 # Shuffle the rows
 food_100_df = food_100_df.sample(frac=0.5).reset_index(drop=True)
 # shuffle and save only the first 50 names
-food_100_df.to_csv("real_data/food_100_sampled_50.csv", index=False, header=False)
+food_100_df.to_csv(f"{parent_dir}/real_data/food_100_sampled_50.csv", index=False, header=False)
 
 # %%
 # Get sentence embeddings
-filename = glob.glob("real_data/food_100_sampled_50.csv")
+filename = glob.glob(f"{parent_dir}/real_data/food_100_sampled_50.csv")
 embeddings, sentences = encode_sentences(filename[0])
 
 # %%
@@ -65,14 +71,14 @@ NOISE=0.1
 NUM_QUERIES = math.comb(len(sentences), 3)*3
 NUM_TRAIN_FRACTION = 0.1
 NUM_TRAIN_QUERIES = math.floor(NUM_QUERIES * NUM_TRAIN_FRACTION)
-
+from tqdm import tqdm
 # %%
-def each_run(true_dimension, num_runs=30):
+def each_run(true_dimension):
     human_embeddings = reduce_dimensionality(embeddings, true_dimension)
     true_distances = squareform(pdist(human_embeddings))
-    
-    logging = {"FORTE": {"embedding":[], "test_accuracy":[], "psnr":[], "procrustes":[], "rank":[]}, "SOE": {"embedding":[], "test_accuracy":[], "psnr":[], "procrustes":[], "rank":[]}, "LORE": {"embedding":[], "test_accuracy":[], "psnr":[], "procrustes":[], "rank":[]}}
-    for i in range(num_runs):
+
+    logging = {"FORTE": {"embedding":[], "test_accuracy":[], "psnr":[], "procrustes":[], "rank":[], "time":[]}, "SOE": {"embedding":[], "test_accuracy":[], "psnr":[], "procrustes":[], "rank":[], "time":[]}, "LORE": {"embedding":[], "test_accuracy":[], "psnr":[], "procrustes":[], "rank":[], "time":[]}, "Kunstle": {"embedding":[], "test_accuracy":[], "psnr":[], "procrustes":[], "rank":[], "time":[]}, "CKL": {"embedding":[], "test_accuracy":[], "psnr":[], "procrustes":[], "rank":[], "time":[]}}
+    for i in tqdm(range(NUM_RUNS)):
         train_triplets = make_random_triplet_indices(n_objects=NUM_PERCEPTS, size=NUM_TRAIN_QUERIES, repeat=True, random_state=i)
         if NOISE <=0:
             noisy_train_response = triplet_response(train_triplets, true_distances, distance='precomputed')
@@ -92,22 +98,45 @@ def each_run(true_dimension, num_runs=30):
         device = torch.device('cuda:1')
         lore_X = torch.tensor(lore_X, device=device, dtype=torch.float32)
         FORTE_X = X.copy()
+        CKL_X = X.copy()
+        kunstle_X = X.copy()
         # Initialize loss functions
         f = LogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1)
         g = SchattenPUnnormed(p)
         # Run PIRNN algorithm
-        results=train_lore(lore_X, lamb, f, g, mu=0.1, max_iterations=MAX_ITERATIONS, tol=1e-6, seed=-1, zero=1e-15, verbose=False)
+        start_time = time.time()
+        results=train_lore(lore_X, lamb, f, g, mu=0.1, max_iterations=MAX_ITERATIONS, tol=1e-6, seed=i, zero=1e-15, verbose=False)
+        lore_time = time.time() - start_time
 
         # SOE
+        start_time = time.time()
         soe_embedder = SOE(n_components=15, random_state=i)
         soe_embedder.embedding_ = soe_X
         soe_embedding = soe_embedder.fit_transform(noisy_train_response, n_objects=NUM_PERCEPTS)
+        soe_time = time.time() - start_time
 
         #FORTE
+        start_time = time.time()
         forte_embedder = FORTE(n_components=MAX_EMBEDDING_DIM, random_state=i)
         forte_embedder.embedding_ = FORTE_X
         forte_embedding = forte_embedder.fit_transform(noisy_train_response, n_objects=NUM_PERCEPTS)
+        forte_time = time.time() - start_time
 
+        # CKL
+        start_time = time.time()
+        ckl_embedder = CKL(n_components=MAX_EMBEDDING_DIM, random_state=i)
+        ckl_embedder.embedding_ = CKL_X
+        ckl_embedding = ckl_embedder.fit_transform(noisy_train_response, n_objects=NUM_PERCEPTS)
+        ckl_time = time.time() - start_time
+        
+        # KUNSTLE METHOD
+        kunstle_soe_estimator = SOE(n_components=1, random_state=i)
+        kunstle_soe_estimator.embedding_ = kunstle_X
+        start_time = time.time()
+        dim_result = estimate_dimensionality_cv(kunstle_soe_estimator, noisy_train_response, test_dimensions=INTRINSIC_RANKS, n_splits=5, refit=True, n_repeats=1, n_jobs=1)
+        kunstle_time = time.time() - start_time
+        kunstle_rank = dim_result.estimated_dimension
+        kunstle_embedding = kunstle_soe_estimator.embedding_
         # low rank test set
         low_rank_test_response = triplet_response(test_set, results["X"])
         low_rank_test_accuracy = query_accuracy(true_test_response, low_rank_test_response)
@@ -132,31 +161,72 @@ def each_run(true_dimension, num_runs=30):
         forte_rank = np.linalg.matrix_rank(forte_embedding)
         forte_procrustes = normalized_procrustes_distance(human_embeddings, forte_embedding)
 
+        # CKL Test set
+        ckl_test_response = triplet_response(test_set, ckl_embedding)
+        ckl_test_accuracy = query_accuracy(true_test_response, ckl_test_response)
+        # Get aligned embeddings and psnr
+        ckl_psnr = compute_psnr(human_embeddings, ckl_embedding)
+        ckl_rank = np.linalg.matrix_rank(ckl_embedding)
+        ckl_procrustes = normalized_procrustes_distance(human_embeddings, ckl_embedding)
+        
+        # Kunstle Test set
+        kunstle_test_response = triplet_response(test_set, kunstle_embedding)
+        kunstle_test_accuracy = query_accuracy(true_test_response, kunstle_test_response)
+        # Get aligned embeddings and psnr
+        kunstle_psnr = compute_psnr(human_embeddings, kunstle_embedding)
+        # kunstle_rank is already computed
+        kunstle_procrustes = normalized_procrustes_distance(human_embeddings, kunstle_embedding)
+        
+
         # Logging
         logging["FORTE"]["embedding"].append(forte_embedding)
         logging["FORTE"]["test_accuracy"].append(forte_test_accuracy)
         logging["FORTE"]["psnr"].append(forte_psnr)
         logging["FORTE"]["rank"].append(forte_rank)
         logging["FORTE"]["procrustes"].append(forte_procrustes)
+        logging["SOE"]["time"].append(soe_time)
+        logging["FORTE"]["time"].append(forte_time)
+        logging["CKL"]["time"].append(ckl_time)
+        logging["LORE"]["time"].append(lore_time)
         logging["SOE"]["embedding"].append(soe_embedding)
         logging["SOE"]["test_accuracy"].append(soe_test_accuracy)
         logging["SOE"]["psnr"].append(soe_psnr)
         logging["SOE"]["rank"].append(soe_rank)
         logging["SOE"]["procrustes"].append(soe_procrustes)
+        logging["CKL"]["embedding"].append(ckl_embedding)
+        logging["CKL"]["test_accuracy"].append(ckl_test_accuracy)
+        logging["CKL"]["psnr"].append(ckl_psnr)
+        logging["CKL"]["rank"].append(ckl_rank)
+        logging["CKL"]["procrustes"].append(ckl_procrustes)
         logging["LORE"]["embedding"].append(results["X"])
         logging["LORE"]["test_accuracy"].append(low_rank_test_accuracy)
         logging["LORE"]["psnr"].append(low_rank_psnr)
         logging["LORE"]["rank"].append(low_rank_rank)
         logging["LORE"]["procrustes"].append(low_rank_procrustes)
-    
-    with open(f"results/artificial_perceptual_experiment/artificial_perceptual_experiment_intrinsic_rank{true_dimension}.pkl", "wb") as f:
+        logging["Kunstle"]["rank"].append(kunstle_rank)
+        logging["Kunstle"]["time"].append(kunstle_time)
+        logging["Kunstle"]["embedding"].append(kunstle_embedding)
+        logging["Kunstle"]["test_accuracy"].append(kunstle_test_accuracy)
+        logging["Kunstle"]["psnr"].append(kunstle_psnr)
+        logging["Kunstle"]["procrustes"].append(kunstle_procrustes)
+    # print(f"Logging is {logging}")
+    with open(f"{parent_dir}/results/artificial_perceptual_experiment/big_artificial_perceptual_experiment_intrinsic_rank{true_dimension}.pkl", "wb") as f:
         pickle.dump(logging, f)
+    print(f"About to return from intrinsic rank {true_dimension}")
+    return 1
 
 
 
 # %%
-# RUn in parallel instead
+# Run in parallel instead
+NUM_WORKERS = 6
 print("About to start Running")
-Parallel(n_jobs=6)(delayed(each_run)(true_dimension, NUM_RUNS) for true_dimension in INTRINSIC_RANKS)
+from tqdm import tqdm
+# for i in tqdm(INTRINSIC_RANKS):
+#     each_run(i)
+# print(f"Parent dir is {parent_dir}")
+# print(f"Finally trying to run in parallel with {NUM_WORKERS} workers")
+# all_results = pqdm(INTRINSIC_RANKS, each_run, n_jobs=NUM_WORKERS, desc="Run number", unit='run')
+Parallel(n_jobs=6)(delayed(each_run)(true_dimension) for true_dimension in INTRINSIC_RANKS)
 
 
