@@ -92,7 +92,6 @@ def train_kunstle(init_embedding, noisy_train_response, seed):
     return kunstle_embedder.embedding_, dim_result.estimated_dimension
 # %%
 
-
 def get_metrics(embedding, test_response):
     predicted_response = triplet_response(test_response, embedding)
     accuracy = query_accuracy(test_response, predicted_response)
@@ -190,7 +189,7 @@ def log_results(all_metrics, output_dir):
     # Create a DataFrame from the metrics
     df = pd.DataFrame(all_metrics)
     # Save the DataFrame to a CSV file
-    filename = f"{parent_dir}results/food100/food100.csv"
+    filename = f"{parent_dir}/results/food100/food100.csv"
     df.to_csv(os.path.join(output_dir, filename), index=False)
 
 

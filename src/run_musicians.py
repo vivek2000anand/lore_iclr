@@ -108,7 +108,7 @@ def train_ckl(init_embedding, noisy_train_response, seed):
 def train_kunstle(init_embedding, noisy_train_response, seed):
     kunstle_embedder = SOE(n_components=EMBEDDING_DIM, backend='torch', n_init=1, restart_optim=1,  random_state=seed)
     kunstle_embedder.embedding_ = init_embedding
-    dim_result = estimate_dimensionality_cv(kunstle_embedder, noisy_train_response, test_dimensions=list(range(1, 15)), n_splits=5, refit=True, n_repeats=1, n_jobs=1)
+    dim_result = estimate_dimensionality_cv(kunstle_embedder, noisy_train_response, test_dimensions=list(range(1, 30)), n_splits=5, refit=True, n_repeats=1, n_jobs=1)
     return kunstle_embedder.embedding_, dim_result.estimated_dimension
 # %%
 
