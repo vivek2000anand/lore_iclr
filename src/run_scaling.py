@@ -1,6 +1,10 @@
 # %%
-# Imports
-# import all necessary packages
+import sys
+from pathlib import Path
+# Get the parent directory of the current file
+parent_dir = Path(__file__).resolve().parent.parent
+# Add the parent directory to sys.path
+sys.path.insert(0, str(parent_dir))
 from cblearn.datasets import LinearSubspace
 import numpy as np
 from cblearn.datasets import make_random_triplet_indices, noisy_triplet_response
@@ -21,17 +25,16 @@ import os
 from pqdm.processes import pqdm
 from scipy.spatial.distance import pdist, squareform
 from pathlib import Path
-
-parent_dir = Path().resolve().parent
+from tqdm import tqdm
 
 # %%
-NUM_PERCEPTS = [1000, 500, 100, 50]
+NUM_PERCEPTS = [500, 250, 100, 50, 25]
 # NUM_PERCEPTS = [50]
-NUM_TRIPLETS = [10000, 5000, 1000, 500, 100]
+NUM_TRIPLETS = [5000, 2500, 1000, 500, 250]
 TEST_SET_SIZE = 1000
-EMBEDDING_DIMS = [50, 30, 15, 5]
+EMBEDDING_DIMS = [15]
 # EMBEDDING_DIMS = [10]
-INTRINSIC_RANK = 5
+INTRINSIC_RANKS = [2, 3, 4, 5, 7, 9, 10]
 NOISE = 0.1
 p=0.5
 lamb=0.01
@@ -40,7 +43,7 @@ NUM_RUNS = 30
 NUM_WORKERS = 5
 
 # %%
-def get_true_points(N, seed):
+def get_true_points(N, INTRINSIC_RANK, seed):
     manifold = LinearSubspace(subspace_dimension=INTRINSIC_RANK, space_dimension=15, random_state=seed)
     true_points, _ = manifold.sample_points(N, random_state=seed*69)
     # Normalize points by frobenius norm
@@ -114,94 +117,39 @@ def train_lore_algorithm(N, embedding_dim, noisy_train_response, lamb, seed):
     # Run PIRNN algorithm
     results=train_lore(X, lamb, f, g, mu=0.1, max_iterations=MAX_ITERATIONS, tol=1e-6, seed=seed, zero=1e-15, verbose=False)
 
-    return results["X"]
+    return results["X"], results["objectives"]
 
 # %%
-def train_one_combination( EMBEDDING_DIM, N, NUM_TRAIN_TRIPLETS, seed):
+def train_one_combination(N, NUM_TRAIN_TRIPLETS, EMBEDDING_DIM, INTRINSIC_RANK, seed):
     all_metrics = []
     # Get true points and distances
-    true_points, true_distances = get_true_points(N, seed)
+    true_points, true_distances = get_true_points(N, INTRINSIC_RANK, seed)
     # Get training triplets and responses
     train_triplets, noisy_train_response = get_train_triplets(N, true_distances, NUM_TRAIN_TRIPLETS, seed)
     # Get test set and true test response
     test_set, true_test_response = get_true_test_response(N, train_triplets, true_distances, seed=seed)
     X = np.random.randn(N, EMBEDDING_DIM)
-
-    # Train SOE
-    start_time = time.time()
-    soe_embedding = train_soe(N, EMBEDDING_DIM, noisy_train_response.copy(), seed*20)
-    soe_time = time.time() - start_time
-    soe_metrics = get_metrics(soe_embedding, true_points, test_set, true_test_response)
-    soe_metrics['embedding_dim'] = EMBEDDING_DIM
-    soe_metrics['method'] = 'SOE'
-    soe_metrics['seed'] = seed
-    soe_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
-    soe_metrics['num_percepts'] = N
-    soe_metrics['lambda'] = 0
-    soe_metrics['time'] = soe_time
-    all_metrics.append(soe_metrics)
-
-    # Train FORTE
-    start_time = time.time()
-    forte_embedding = train_forte(N, EMBEDDING_DIM, noisy_train_response.copy(), seed*20)
-    forte_time = time.time() - start_time
-    forte_metrics = get_metrics(forte_embedding, true_points, test_set, true_test_response)
-    forte_metrics['embedding_dim'] = EMBEDDING_DIM
-    forte_metrics['method'] = 'FORTE'
-    forte_metrics['seed'] = seed
-    forte_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
-    forte_metrics['num_percepts'] = N
-    forte_metrics['lambda'] = 0
-    forte_metrics['time'] = forte_time
-    all_metrics.append(forte_metrics)
-
-    # Train TSTE
-    start_time = time.time()
-    tste_embedding = train_tste(N, EMBEDDING_DIM, noisy_train_response.copy(), seed*20)
-    tste_time = time.time() - start_time
-    tste_metrics = get_metrics(tste_embedding, true_points, test_set, true_test_response)
-    tste_metrics['embedding_dim'] = EMBEDDING_DIM
-    tste_metrics['method'] = 'TSTE'
-    tste_metrics['seed'] = seed
-    tste_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
-    tste_metrics['num_percepts'] = N
-    tste_metrics['lambda'] = 0
-    tste_metrics['time'] = tste_time
-    all_metrics.append(tste_metrics)
-
-    # Train CKL
-    start_time = time.time()
-    ckl_embedding = train_ckl(N, EMBEDDING_DIM, noisy_train_response.copy(), seed*20)
-    ckl_time = time.time() - start_time
-    ckl_metrics = get_metrics(ckl_embedding, true_points, test_set, true_test_response)
-    ckl_metrics['embedding_dim'] = EMBEDDING_DIM
-    ckl_metrics['method'] = 'CKL'
-    ckl_metrics['seed'] = seed
-    ckl_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
-    ckl_metrics['num_percepts'] = N
-    ckl_metrics['lambda'] = 1
-    ckl_metrics['time'] = ckl_time
-    all_metrics.append(ckl_metrics)
-        
     # Train LORE
     start_time = time.time()
-    lore_embedding = train_lore_algorithm(N, EMBEDDING_DIM, noisy_train_response.copy(), lamb, seed*30)
+    lore_embedding, lore_objectives = train_lore_algorithm(N, EMBEDDING_DIM, noisy_train_response.copy(), lamb, seed*30)
     lore_time = time.time() - start_time
     # print singular values
     lore_metrics = get_metrics(lore_embedding, true_points, test_set, true_test_response)
     lore_metrics['embedding_dim'] = EMBEDDING_DIM
+    lore_metrics['intrinsic_rank'] = INTRINSIC_RANK
     lore_metrics['lambda'] = lamb
     lore_metrics['method'] = 'LORE'
     lore_metrics['seed'] = seed
     lore_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
     lore_metrics['num_percepts'] = N
     lore_metrics['time'] = lore_time
+    lore_metrics["objectives"] = lore_objectives
     all_metrics.append(lore_metrics)
     return all_metrics
 
 # %%
 run_ids = list(range(1, NUM_RUNS + 1))
-param_grid = {'N': NUM_PERCEPTS, 'NUM_TRAIN_TRIPLETS': NUM_TRIPLETS, 'EMBEDDING_DIM': EMBEDDING_DIMS, 'seed': run_ids}
+param_grid = {'N': NUM_PERCEPTS, 'NUM_TRAIN_TRIPLETS': NUM_TRIPLETS, 'EMBEDDING_DIM': EMBEDDING_DIMS, "INTRINSIC_RANK": INTRINSIC_RANKS, 'seed': run_ids}
 param_combinations = list(sklearn.model_selection.ParameterGrid(param_grid))
 print(param_combinations)
 
@@ -219,15 +167,16 @@ print(param_combinations)
 #     break
 
 # %%
+print(f"Save file path: {parent_dir}/results/scaling/scaling2.pkl")
 all_results = pqdm(param_combinations, train_one_combination, n_jobs=NUM_WORKERS, desc="Param Combos", unit='combo', argument_type='kwargs')
 
 # %%
 def log_results(all_metrics, output_dir):
     # Create a DataFrame from the metrics
     df = pd.DataFrame(all_metrics)
-    # Save the DataFrame to a CSV file
-    filename = f"{parent_dir}/results/scaling/scaling2.csv"
-    df.to_csv(os.path.join(output_dir, filename), index=False)
+    # Save the DataFrame to a PKL
+    filename = f"{parent_dir}/results/scaling/scaling2.pkl"
+    df.to_pickle(os.path.join(output_dir, filename))
 
 
 
