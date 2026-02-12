@@ -28,7 +28,7 @@ from pathlib import Path
 from tqdm import tqdm
 
 # %%
-NUM_PERCEPTS = [500, 250, 100, 50, 25]
+NUM_PERCEPTS = [100, 50, 25]
 # NUM_PERCEPTS = [50]
 NUM_TRIPLETS = [5000, 2500, 1000, 500, 250]
 TEST_SET_SIZE = 1000
