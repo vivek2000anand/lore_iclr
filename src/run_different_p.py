@@ -29,17 +29,17 @@ from tqdm import tqdm
 
 # %%
 NUM_PERCEPTS = [100, 50, 25]
-# NUM_PERCEPTS = [50]
-NUM_TRIPLETS = [5000, 2500, 1000, 500, 250]
+# --- MODIFIED: Replaced fixed NUM_TRIPLETS with Fractions ---
+# Example fractions. Adjust these values as needed (e.g. 0.05 is 5% of all possible triplets)
+NUM_TRAIN_FRACTIONS = [0.01, 0.05, 0.1, 0.2] 
+
 TEST_SET_SIZE = 1000
 EMBEDDING_DIMS = [15]
-# EMBEDDING_DIMS = [10]
 INTRINSIC_RANKS = [1, 2, 3, 4, 5, 7, 10]
 NOISE = 0.1
 
-# --- MODIFIED: p and lamb are now lists for the parameter grid ---
-P_VALUES = [0.5, 1.0] 
-LAMBDA_VALUES = [0, 0.001, 0.01, 0.1, 0.5, 1.0]
+P_VALUES = [0.1, 0.5, 1.0] 
+LAMBDA_VALUES = [0.001, 0.003, 0.005, 0.007, 0.009, 0.01, 0.02, 0.03, 0.05, 0.1]
 
 MAX_ITERATIONS = 1000
 NUM_RUNS = 30
@@ -110,14 +110,12 @@ def train_soe(N, embedding_dim, noisy_train_response, seed):
     embedding = embedder.fit_transform(noisy_train_response, n_objects=N)
     return embedding
 
-# --- MODIFIED: Added p as an argument ---
 def train_lore_algorithm(N, embedding_dim, noisy_train_response, lamb, p, seed):
     device = torch.device("cuda")
     torch.manual_seed(1)
     X = torch.randn(N, embedding_dim, device=device, requires_grad=True)
     # Initialize loss functions
     f = LogisticTripletLoss(triplets=torch.from_numpy(noisy_train_response).long().to(device), margin=1)
-    # --- MODIFIED: Use the passed p parameter ---
     g = SchattenPUnnormed(p)
     # Run PIRNN algorithm
     results=train_lore(X, lamb, f, g, mu=0.1, max_iterations=MAX_ITERATIONS, tol=1e-6, seed=seed, zero=1e-15, verbose=False)
@@ -125,20 +123,28 @@ def train_lore_algorithm(N, embedding_dim, noisy_train_response, lamb, p, seed):
     return results["X"], results["objectives"]
 
 # %%
-# --- MODIFIED: Added lamb and p to arguments ---
-def train_one_combination(N, NUM_TRAIN_TRIPLETS, EMBEDDING_DIM, INTRINSIC_RANK, lamb, p, seed):
+# --- MODIFIED: Accepts 'fraction' instead of 'NUM_TRAIN_TRIPLETS' ---
+def train_one_combination(N, fraction, EMBEDDING_DIM, INTRINSIC_RANK, lamb, p, seed):
     all_metrics = []
+    
+    # --- MODIFIED: Calculate absolute number of triplets based on fraction ---
+    # Formula: Total Triplets = (N choose 3) * 3
+    total_possible_triplets = math.comb(N, 3) * 3
+    # Ensure at least 1 triplet if fraction is very small
+    NUM_TRAIN_TRIPLETS = max(1, int(total_possible_triplets * fraction))
+
     # Get true points and distances
     true_points, true_distances = get_true_points(N, INTRINSIC_RANK, seed)
-    # Get training triplets and responses
+    
+    # Get training triplets and responses using the calculated integer count
     train_triplets, noisy_train_response = get_train_triplets(N, true_distances, NUM_TRAIN_TRIPLETS, seed)
+    
     # Get test set and true test response
     test_set, true_test_response = get_true_test_response(N, train_triplets, true_distances, seed=seed)
     X = np.random.randn(N, EMBEDDING_DIM)
     
     # Train LORE
     start_time = time.time()
-    # --- MODIFIED: Passing lamb and p to the training function ---
     lore_embedding, lore_objectives = train_lore_algorithm(N, EMBEDDING_DIM, noisy_train_response.copy(), lamb, p, seed*30)
     lore_time = time.time() - start_time
     
@@ -147,11 +153,14 @@ def train_one_combination(N, NUM_TRAIN_TRIPLETS, EMBEDDING_DIM, INTRINSIC_RANK, 
     lore_metrics['embedding_dim'] = EMBEDDING_DIM
     lore_metrics['intrinsic_rank'] = INTRINSIC_RANK
     lore_metrics['lambda'] = lamb
-    # --- MODIFIED: Logging the p value ---
     lore_metrics['p'] = p
     lore_metrics['method'] = 'LORE'
     lore_metrics['seed'] = seed
-    lore_metrics["num_train_triplets"]= NUM_TRAIN_TRIPLETS
+    
+    # --- MODIFIED: Log both fraction and calculated count ---
+    lore_metrics["fraction"] = fraction
+    lore_metrics["num_train_triplets"] = NUM_TRAIN_TRIPLETS
+    
     lore_metrics['num_percepts'] = N
     lore_metrics['time'] = lore_time
     lore_metrics["objectives"] = lore_objectives
@@ -160,10 +169,10 @@ def train_one_combination(N, NUM_TRAIN_TRIPLETS, EMBEDDING_DIM, INTRINSIC_RANK, 
 
 # %%
 run_ids = list(range(1, NUM_RUNS + 1))
-# --- MODIFIED: Added lamb and p to the param_grid ---
+# --- MODIFIED: Using 'fraction' in grid ---
 param_grid = {
     'N': NUM_PERCEPTS, 
-    'NUM_TRAIN_TRIPLETS': NUM_TRIPLETS, 
+    'fraction': NUM_TRAIN_FRACTIONS, 
     'EMBEDDING_DIM': EMBEDDING_DIMS, 
     "INTRINSIC_RANK": INTRINSIC_RANKS, 
     'lamb': LAMBDA_VALUES,
@@ -175,24 +184,11 @@ print(f"Total combinations: {len(param_combinations)}")
 print(param_combinations[0]) # Print sample to verify
 
 # %%
-# for param_combination in param_combinations:
-#     N = param_combination['N']
-#     NUM_TRAIN_TRIPLETS = param_combination['NUM_TRAIN_TRIPLETS']
-#     EMBEDDING_DIM = param_combination['EMBEDDING_DIM']
-#     seed = param_combination['seed']
-#     lamb = param_combination['lamb']
-#     p = param_combination['p']
-    
-#     print(f"Running for N={N}, NUM_TRAIN_TRIPLETS={NUM_TRAIN_TRIPLETS}, EMBEDDING_DIM={EMBEDDING_DIM}, seed={seed}, p={p}, lamb={lamb}")
-    
-#     all_results = train_one_combination(N=N, NUM_TRAIN_TRIPLETS=NUM_TRAIN_TRIPLETS, EMBEDDING_DIM=EMBEDDING_DIM, INTRINSIC_RANK=3, lamb=lamb, p=p, seed=seed)
-    
-#     break
-
-# %%
-print(f"Save file path: {parent_dir}/results/different_p/different_p.pkl")
+print(f"Save file path: {parent_dir}/results/different_p/different_p_bigger.pkl")
+# Note: 'train_one_combination' will receive 'fraction' from kwargs automatically due to the grid change
 all_results = pqdm(param_combinations, train_one_combination, n_jobs=NUM_WORKERS, desc="Param Combos", unit='combo', argument_type='kwargs')
 
+# %%
 # %%
 def log_results(all_metrics, output_dir):
     # Create a DataFrame from the metrics
@@ -201,20 +197,42 @@ def log_results(all_metrics, output_dir):
     # Define base filename
     base_path = Path(parent_dir) / "results" / "different_p"
     os.makedirs(base_path, exist_ok=True)
+
+    # Calculate memory usage to determine splits
+    # deep=True ensures we count memory of object dtypes (like lists/strings)
+    total_mem_bytes = df.memory_usage(deep=True).sum()
     
-    # Split into two parts to stay under 100MB GitHub limit
-    midpoint = len(df) // 2
+    # Target size: 90MB in bytes
+    # We use a slight safety buffer (target 85MB calculation) to ensure the 
+    # final pickle overhead doesn't push it over 90MB.
+    max_bytes = 85 * 1024 * 1024 
     
-    df.iloc[:midpoint].to_pickle(base_path / "different_p_part1.pkl")
-    df.iloc[midpoint:].to_pickle(base_path / "different_p_part2.pkl")
-    print(f"Saved results to {base_path} (split into two files)")
+    if total_mem_bytes > 0:
+        num_splits = math.ceil(total_mem_bytes / max_bytes)
+    else:
+        num_splits = 1
+
+    print(f"Total DataFrame memory: {total_mem_bytes / (1024*1024):.2f} MB")
+    print(f"Splitting into {num_splits} files...")
+
+    # Split the DataFrame
+    chunks = np.array_split(df, num_splits)
+
+    for i, chunk in enumerate(chunks):
+        save_path = base_path / f"different_p_bigger_part{i+1}.pkl"
+        chunk.to_pickle(save_path)
+        
+        # Verify file size
+        file_size_mb = os.path.getsize(save_path) / (1024 * 1024)
+        print(f"Saved part {i+1}/{num_splits} to {save_path} (Rows: {len(chunk)}, Size: {file_size_mb:.2f} MB)")
 
 # %%
-all_results
-
-# %%
-print(f"All results: {all_results}")
 # Filter out any failed runs (None) if necessary
-all_results = [item for sublist in all_results if sublist is not None for item in sublist]
-log_results(all_results, "")
+if all_results:
+    print(f"Processing {len(all_results)} results...")
+    # Flatten if it's a list of lists
+    flat_results = [item for sublist in all_results if sublist is not None for item in sublist]
+    log_results(flat_results, "")
+else:
+    print("No results to save.")
 
