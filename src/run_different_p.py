@@ -28,15 +28,15 @@ from pathlib import Path
 from tqdm import tqdm
 
 # %%
-NUM_PERCEPTS = [100, 50, 25]
-# --- MODIFIED: Replaced fixed NUM_TRIPLETS with Fractions ---
-# Example fractions. Adjust these values as needed (e.g. 0.05 is 5% of all possible triplets)
-NUM_TRAIN_FRACTIONS = [0.01, 0.05, 0.1, 0.2] 
+NUM_PERCEPTS = [50]
+NUM_TRAIN_FRACTIONS = [0.1] 
 
 TEST_SET_SIZE = 1000
 EMBEDDING_DIMS = [15]
-INTRINSIC_RANKS = [1, 2, 3, 4, 5, 7, 10]
-NOISE = 0.1
+INTRINSIC_RANKS = [5]
+
+# --- MODIFIED: Replaced NOISE constant with NOISE_VALUES array ---
+NOISE_VALUES = [0.0, 0.01, 0.05, 0.1, 0.5, 1.0, 5.0] # Adjust these variance levels as needed
 
 P_VALUES = [0.1, 0.5, 1.0] 
 LAMBDA_VALUES = [0.001, 0.003, 0.005, 0.007, 0.009, 0.01, 0.02, 0.03, 0.05, 0.1]
@@ -56,12 +56,13 @@ def get_true_points(N, INTRINSIC_RANK, seed):
     return true_points, true_distances
 
 # %%
-def get_train_triplets(N, true_distances, NUM_TRAIN_TRIPLETS, seed):
+# --- MODIFIED: Added 'noise' argument ---
+def get_train_triplets(N, true_distances, NUM_TRAIN_TRIPLETS, noise, seed):
     train_triplets = make_random_triplet_indices(n_objects=N, size=NUM_TRAIN_TRIPLETS, repeat=True, random_state=seed)
-    if NOISE <=0:
+    if noise <= 0:
         noisy_train_response = triplet_response(train_triplets, true_distances, distance='precomputed')
     else:
-        noisy_train_response = noisy_triplet_response(train_triplets, true_distances, distance='precomputed', noise='normal', noise_options={'scale': NOISE}, random_state=seed)
+        noisy_train_response = noisy_triplet_response(train_triplets, true_distances, distance='precomputed', noise='normal', noise_options={'scale': noise}, random_state=seed)
     return train_triplets, noisy_train_response
 
 # %%
@@ -123,21 +124,18 @@ def train_lore_algorithm(N, embedding_dim, noisy_train_response, lamb, p, seed):
     return results["X"], results["objectives"]
 
 # %%
-# --- MODIFIED: Accepts 'fraction' instead of 'NUM_TRAIN_TRIPLETS' ---
-def train_one_combination(N, fraction, EMBEDDING_DIM, INTRINSIC_RANK, lamb, p, seed):
+# --- MODIFIED: Added 'noise' argument ---
+def train_one_combination(N, fraction, EMBEDDING_DIM, INTRINSIC_RANK, lamb, p, noise, seed):
     all_metrics = []
     
-    # --- MODIFIED: Calculate absolute number of triplets based on fraction ---
-    # Formula: Total Triplets = (N choose 3) * 3
     total_possible_triplets = math.comb(N, 3) * 3
-    # Ensure at least 1 triplet if fraction is very small
     NUM_TRAIN_TRIPLETS = max(1, int(total_possible_triplets * fraction))
 
     # Get true points and distances
     true_points, true_distances = get_true_points(N, INTRINSIC_RANK, seed)
     
-    # Get training triplets and responses using the calculated integer count
-    train_triplets, noisy_train_response = get_train_triplets(N, true_distances, NUM_TRAIN_TRIPLETS, seed)
+    # --- MODIFIED: Pass 'noise' to the triplet generator ---
+    train_triplets, noisy_train_response = get_train_triplets(N, true_distances, NUM_TRAIN_TRIPLETS, noise, seed)
     
     # Get test set and true test response
     test_set, true_test_response = get_true_test_response(N, train_triplets, true_distances, seed=seed)
@@ -148,28 +146,29 @@ def train_one_combination(N, fraction, EMBEDDING_DIM, INTRINSIC_RANK, lamb, p, s
     lore_embedding, lore_objectives = train_lore_algorithm(N, EMBEDDING_DIM, noisy_train_response.copy(), lamb, p, seed*30)
     lore_time = time.time() - start_time
     
-    # print singular values
     lore_metrics = get_metrics(lore_embedding, true_points, test_set, true_test_response)
     lore_metrics['embedding_dim'] = EMBEDDING_DIM
     lore_metrics['intrinsic_rank'] = INTRINSIC_RANK
     lore_metrics['lambda'] = lamb
     lore_metrics['p'] = p
+    
+    # --- MODIFIED: Log the noise level ---
+    lore_metrics['noise'] = noise
+    
     lore_metrics['method'] = 'LORE'
     lore_metrics['seed'] = seed
-    
-    # --- MODIFIED: Log both fraction and calculated count ---
     lore_metrics["fraction"] = fraction
     lore_metrics["num_train_triplets"] = NUM_TRAIN_TRIPLETS
-    
     lore_metrics['num_percepts'] = N
     lore_metrics['time'] = lore_time
     lore_metrics["objectives"] = lore_objectives
     all_metrics.append(lore_metrics)
+    
     return all_metrics
 
 # %%
 run_ids = list(range(1, NUM_RUNS + 1))
-# --- MODIFIED: Using 'fraction' in grid ---
+# --- MODIFIED: Added 'noise' to the param_grid ---
 param_grid = {
     'N': NUM_PERCEPTS, 
     'fraction': NUM_TRAIN_FRACTIONS, 
@@ -177,6 +176,7 @@ param_grid = {
     "INTRINSIC_RANK": INTRINSIC_RANKS, 
     'lamb': LAMBDA_VALUES,
     'p': P_VALUES,
+    'noise': NOISE_VALUES,
     'seed': run_ids
 }
 param_combinations = list(sklearn.model_selection.ParameterGrid(param_grid))
@@ -184,27 +184,18 @@ print(f"Total combinations: {len(param_combinations)}")
 print(param_combinations[0]) # Print sample to verify
 
 # %%
-print(f"Save file path: {parent_dir}/results/different_p/different_p_bigger.pkl")
-# Note: 'train_one_combination' will receive 'fraction' from kwargs automatically due to the grid change
+# You might want to update the save file path string to reflect that noise is varying now
+print(f"Save file path: {parent_dir}/results/different_p/different_p_noise_bigger.pkl")
 all_results = pqdm(param_combinations, train_one_combination, n_jobs=NUM_WORKERS, desc="Param Combos", unit='combo', argument_type='kwargs')
 
 # %%
-# %%
 def log_results(all_metrics, output_dir):
-    # Create a DataFrame from the metrics
     df = pd.DataFrame(all_metrics)
     
-    # Define base filename
     base_path = Path(parent_dir) / "results" / "different_p"
     os.makedirs(base_path, exist_ok=True)
 
-    # Calculate memory usage to determine splits
-    # deep=True ensures we count memory of object dtypes (like lists/strings)
     total_mem_bytes = df.memory_usage(deep=True).sum()
-    
-    # Target size: 90MB in bytes
-    # We use a slight safety buffer (target 85MB calculation) to ensure the 
-    # final pickle overhead doesn't push it over 90MB.
     max_bytes = 85 * 1024 * 1024 
     
     if total_mem_bytes > 0:
@@ -215,24 +206,20 @@ def log_results(all_metrics, output_dir):
     print(f"Total DataFrame memory: {total_mem_bytes / (1024*1024):.2f} MB")
     print(f"Splitting into {num_splits} files...")
 
-    # Split the DataFrame
     chunks = np.array_split(df, num_splits)
 
     for i, chunk in enumerate(chunks):
-        save_path = base_path / f"different_p_bigger_part{i+1}.pkl"
+        # Updated filename slightly so it doesn't overwrite your previous non-noise runs
+        save_path = base_path / f"different_p_noise_bigger_part{i+1}.pkl"
         chunk.to_pickle(save_path)
         
-        # Verify file size
         file_size_mb = os.path.getsize(save_path) / (1024 * 1024)
         print(f"Saved part {i+1}/{num_splits} to {save_path} (Rows: {len(chunk)}, Size: {file_size_mb:.2f} MB)")
 
 # %%
-# Filter out any failed runs (None) if necessary
 if all_results:
     print(f"Processing {len(all_results)} results...")
-    # Flatten if it's a list of lists
     flat_results = [item for sublist in all_results if sublist is not None for item in sublist]
     log_results(flat_results, "")
 else:
     print("No results to save.")
-
