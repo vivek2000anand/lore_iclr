@@ -1,5 +1,7 @@
 # Code for LORE: Jointly Learning the Intrinsic Dimensionality and Relative Similarity Structure From Ordinal Data
 
+By Vivek Anand, Alec Helbling, Mark A. Davenport, Gordon J Berman, Sankaraleengam Alagapan and Christopher J Rozell
+
 Paper: [https://arxiv.org/abs/2602.04192](https://arxiv.org/abs/2602.04192)
 
 ## Environment Setup
@@ -50,13 +52,13 @@ Please run ```python src/run_scaling.py``` and ```python src/run_convergence.py`
 ### Interpretability Plots
 After running the crowdsourced experiments, you can generate the interpretability plots by running the ```src/plot_food100_interpretability.ipynb``` notebook.
 
-## The Effects of different p
+### The Effects of different p
 Please run ```python src/run_p_experiment.py``` to obtain the results for the effects of different p (we run additional gridsearches compared to the ones just described here). A GPU and a CPU with multiple cores will be necessary to run through tractably. Then step through the ```src/plot_different_p.ipynb``` notebook to obtain the plots in our paper.
 
 ### Other figures
 We do not include code for the other figures in our paper as they are involve complex grid searches that need to be parallelized across multiple GPUs. However, as we have detailed in our appendix, all one needs to do is run over all parameter combinations for *intrinsic rank*, *number of percepts*, *noise*, *fraction of queries used*, *lambda* for LORE and *embedding dimension* for all other OEs. The procedure to run each individual parameter combination is identical to the one included in ```demo.ipynb``` and very similar to that in ```src/run_different_p.py```. For further operational details, we direct the reader to our paper.
 
-### Citation
+## Citation
 If you found our work interesting and use our code, please cite us with the following.
 
 ```
