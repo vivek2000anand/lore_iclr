@@ -18,7 +18,7 @@ The ```lore/``` folder contains the helper functions necessary to train using LO
 - ```lore.g``` - which contains the definitions for the various possible rank regularizations ```Linear``` and ```SchattenPUnnormed``` which are the nuclear norm and the Schatten-$p$-norm respectively.
 - ```lore.triplet_algorithm``` which contains the training algorithm for LORE given an f and g. Our python implementation is heavily inspired by [this](https://github.com/Optimizater/Low-rank-optimization-with-active-manifold-identification) matlab implementation.
 
-A full working demo of LORE compared to other OE baselines can be seen in ```demo.ipynb```.
+A full working demo of LORE compared to other OE baselines can be seen in ```demo.ipynb```. Eventually, we will integrate LORE as a new embedding method into [cblearn](https://cblearn.readthedocs.io/en/stable/).
 
 ## How to reproduce our results
 
