@@ -1,4 +1,9 @@
 # %%
+"""Execution script for run_artificial_perceptual_experiment.py.
+
+This script runs the modeling and saves the resulting metrics to CSV or PKL.
+"""
+
 import sys
 from pathlib import Path
 # Get the parent directory of the current file
@@ -209,8 +214,9 @@ def each_run(true_dimension):
         logging["Kunstle"]["test_accuracy"].append(kunstle_test_accuracy)
         logging["Kunstle"]["psnr"].append(kunstle_psnr)
         logging["Kunstle"]["procrustes"].append(kunstle_procrustes)
-    # print(f"Logging is {logging}")
-    with open(f"{parent_dir}/results/artificial_perceptual_experiment/big_artificial_perceptual_experiment_intrinsic_rank{true_dimension}.pkl", "wb") as f:
+    output_dir = f"{parent_dir}/results/artificial_perceptual_experiment"
+    os.makedirs(output_dir, exist_ok=True)
+    with open(f"{output_dir}/big_artificial_perceptual_experiment_intrinsic_rank{true_dimension}.pkl", "wb") as f:
         pickle.dump(logging, f)
     print(f"About to return from intrinsic rank {true_dimension}")
     return 1

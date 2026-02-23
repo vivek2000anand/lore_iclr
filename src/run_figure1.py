@@ -1,4 +1,9 @@
 # %%
+"""Execution script for run_figure1.py.
+
+This script runs the modeling and saves the resulting metrics to CSV or PKL.
+"""
+
 import sys
 from pathlib import Path
 # Get the parent directory of the current file
@@ -178,6 +183,7 @@ def log_results(all_metrics, output_dir):
     df = pd.DataFrame(all_metrics)
     # Save the DataFrame to a CSV file
     filename = "results/figure1/figure1.csv"
+    os.makedirs(output_dir, exist_ok=True)
     df.to_csv(os.path.join(output_dir, filename), index=False)
 
 

@@ -1,4 +1,9 @@
 # %%
+"""Execution script for run_cars.py.
+
+This script runs the modeling and saves the resulting metrics to CSV or PKL.
+"""
+
 from cblearn.datasets import LinearSubspace
 from pathlib import Path
 import sys
@@ -223,6 +228,7 @@ def log_results(all_metrics, output_dir):
     df = pd.DataFrame(all_metrics)
     # Save the DataFrame to a CSV file
     filename = f"{parent_dir}/results/cars/cars.csv"
+    os.makedirs(output_dir, exist_ok=True)
     df.to_csv(os.path.join(output_dir, filename), index=False)
 
 # %%

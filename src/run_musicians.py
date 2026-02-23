@@ -1,4 +1,9 @@
 # %%
+"""Execution script for run_musicians.py.
+
+This script runs the modeling and saves the resulting metrics to CSV or PKL.
+"""
+
 from cblearn.datasets import LinearSubspace
 import numpy as np
 from cblearn.datasets import make_random_triplet_indices, noisy_triplet_response, fetch_musician_similarity
@@ -224,6 +229,7 @@ def log_results(all_metrics, output_dir):
     df = pd.DataFrame(all_metrics)
     # Save the DataFrame to a CSV file
     filename = f"{parent_dir}/results/musicians/musicians.csv"
+    os.makedirs(output_dir, exist_ok=True)
     df.to_csv(os.path.join(output_dir, filename), index=False)
 
 # %%

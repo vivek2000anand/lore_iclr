@@ -13,6 +13,9 @@ We use [conda](https://docs.conda.io/projects/conda/en/latest/user-guide/tasks/m
 
 ***Note***. We highly recommend that you run our code with access to a GPU. We have lightly tested our code with CPU backends without it breaking but cannot guarantee that it will work in all cases.
 
+## Repository Structure
+For a detailed breakdown of the repository's directories and files, please refer to our [Repository Structure Documentation](structure.md).
+
 ## How to use LORE
 The ```lore/``` folder contains the helper functions necessary to train using LORE. Specifically, it contains three important components.
 

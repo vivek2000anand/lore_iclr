@@ -1,14 +1,30 @@
-# Sample f functions and structure
+"""Base class for f functions in the LORE framework."""
+
 import torch
 from abc import abstractmethod, ABC
 
 
 class f(torch.nn.Module, ABC):
-    def __init__(self):
+    """Abstract base class representing the f function.
+    
+    This class defines the interface for loss functions used in the LORE
+    algorithm framework. Subclasses must implement the forward method.
+    """
+
+    def __init__(self) -> None:
+        """Initializes the f function base class."""
         super(f, self).__init__()
 
     @abstractmethod
-    def forward(self, embedding):
+    def forward(self, embedding: torch.Tensor) -> torch.Tensor:
+        """Computes the forward pass of the function.
+
+        Args:
+            embedding (torch.Tensor): The input embedding tensor.
+
+        Returns:
+            torch.Tensor: The computed output value.
+        """
         pass
 
     def estimate_lipschitz_constant(self, embedding, num_iterations=1000, tol=1e-6):

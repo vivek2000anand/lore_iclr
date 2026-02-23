@@ -1,3 +1,4 @@
+.flake8
 CHANGELOG.md
 LICENSE
 MANIFEST.in
@@ -97,6 +98,7 @@ docs/logo-dark.svg
 docs/logo-light.png
 docs/logo-light.svg
 docs/make.bat
+docs/sg_execution_times.rst
 docs/_static/.gitignore
 docs/contributor_guide/index.rst
 docs/getting_started/index.rst

@@ -1,14 +1,29 @@
-# Sample g functions and structure
+"""Base class for g functions (regularizations) in the LORE framework."""
+
 import torch
 from abc import abstractmethod, ABC
 
-# Function to test if g is differentiable, grad(g) is Lipschitz, g is concave
 class g(torch.nn.Module, ABC):
-    def __init__(self):
+    """Abstract base class representing the g function (e.g., regularization).
+    
+    This class defines the interface for regularization functions used in the LORE
+    algorithm framework. Subclasses must implement the forward method.
+    """
+
+    def __init__(self) -> None:
+        """Initializes the g function base class."""
         super(g, self).__init__()
 
     @abstractmethod
-    def forward(self, embedding):
+    def forward(self, embedding: torch.Tensor) -> torch.Tensor:
+        """Computes the forward pass of the regularization function.
+
+        Args:
+            embedding (torch.Tensor): The input singular values tensor.
+
+        Returns:
+            torch.Tensor: The computed output value.
+        """
         pass
 
     def get_derivative(self, xs):

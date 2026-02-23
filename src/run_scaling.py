@@ -1,4 +1,9 @@
 # %%
+"""Execution script for run_scaling.py.
+
+This script runs the modeling and saves the resulting metrics to CSV or PKL.
+"""
+
 import sys
 from pathlib import Path
 # Get the parent directory of the current file
@@ -172,6 +177,8 @@ all_results = pqdm(param_combinations, train_one_combination, n_jobs=NUM_WORKERS
 
 # %%
 def log_results(all_metrics, output_dir):
+    os.makedirs(output_dir, exist_ok=True)
+
     # Create a DataFrame from the metrics
     df = pd.DataFrame(all_metrics)
     # Save the DataFrame to a PKL
