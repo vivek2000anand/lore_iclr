@@ -22,11 +22,8 @@ A full working demo of LORE compared to other OE baselines can be seen in ```dem
 
 ## How to reproduce our results
 
-### Figure 1
-If you seek to re-run our experiments for figure 1 please do the following. (This script requires a GPU to run tractably)
-
-1. Run ```python src/run_figure1.py```, this should create a csv file in ```results/figure1/```.
-2. Step through the ```src/plot_figure1.ipynb``` notebook to obtain the summary statistics that we used to plot figure 1.
+### Our Crown Jewel Plot
+Run and step through ```crown_jewel.ipynb```.
 
 ### Artificial Perceptual Experiment
 If you seek to re-run our experiments for the artificial perceptual experiment please do the following. (This script requires a GPU to run tractably)
@@ -41,6 +38,15 @@ If you seek to re-run our experiments for the Crowdsourced Datasets please do th
 2. Step through the ```src/plot_{dataset}.ipynb``` notebook to obtain the summary statistics used in the table. 
 
 For the interpretability plots for ```food100```, step through ```plot_food100_interpretability.ipynb``` using the embedding learned in the crowdsourced experiment.
+
+### Convergence and Scaling
+Please run ```python src/run_scaling.py``` and ```python src/run_convergence.py``` to obtain the results for the convergence and scaling experiments.  Step through the ```src/plot_scaling.ipynb``` and ```src/plot_convergence.ipynb``` notebooks to obtain the plots in our paper.
+
+### Interpretability Plots
+After running the crowdsourced experiments, you can generate the interpretability plots by running the ```src/plot_food100_interpretability.ipynb``` notebook.
+
+## The Effects of different p
+Please run ```python src/run_p_experiment.py``` to obtain the results for the effects of different p (we run additional gridsearches compared to the ones just described here). A GPU and a CPU with multiple cores will be necessary to run through tractably. Then step through the ```src/plot_different_p.ipynb``` notebook to obtain the plots in our paper.
 
 ### Other figures
 We do not include code for the other figures in our paper as they are involve complex grid searches that need to be parallelized across multiple GPUs. However, as we have detailed in our appendix, all one needs to do is run over all parameter combinations for *intrinsic rank*, *number of percepts*, *noise*, *fraction of queries used*, *lambda* for LORE and *embedding dimension* for all other OEs. The procedure to run each individual parameter combination is identical to the one included in ```demo.ipynb```. For further operational details, we direct the reader to our paper.

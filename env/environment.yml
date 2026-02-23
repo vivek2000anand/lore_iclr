@@ -40,6 +40,7 @@ dependencies:
       - bleach==6.2.0
       - bokeh==3.6.3
       - bounded-pool-executor==0.0.3
+      - cblearn==0+untagged.165.gc9d98fd.dirty
       - certifi==2025.1.31
       - cffi==1.17.1
       - charset-normalizer==3.4.1
@@ -199,4 +200,4 @@ dependencies:
       - widgetsnbextension==4.0.13
       - xarray==2025.1.2
       - xyzservices==2025.1.0
-prefix: /home/anonymous/miniforge3/envs/lore_env
+prefix: /home/vivek/miniforge3/envs/lore_env
